@@ -275,7 +275,7 @@ select {
 }
 
 .slideshow { position: absolute; inset: 0; overflow: hidden; background: #000; }
-.ss-layer { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; }
+.ss-layer { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; will-change: opacity, transform; }
 .ss-bg {
   position: absolute;
   inset: 0;

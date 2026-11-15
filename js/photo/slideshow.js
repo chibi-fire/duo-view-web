@@ -22,6 +22,8 @@ const BLUR_SOURCE = 96;
 /** ぼかしの強さ（CSS ピクセル。exe 版の半径 40 に相当） */
 export const BLUR_PX = 40;
 const ZOOM_START = 1.08;
+/** canvas の filter（ぼかし）が使えるか */
+const CANVAS_FILTER = typeof CanvasRenderingContext2D !== "undefined" && "filter" in CanvasRenderingContext2D.prototype;
 const NORMAL_TRANSITION = 400;
 
 export const speedMs = (id) => (SPEEDS.find((s) => s.id === id) || SPEEDS[2]).ms;
@@ -69,7 +71,9 @@ export class SlideshowStage {
     root.className = "ss-layer";
     const bg = document.createElement("canvas");
     bg.className = "ss-bg";
-    bg.style.filter = `blur(${BLUR_PX}px) brightness(${DIM_BRIGHTNESS})`;
+    // DuoView: ぼかしは CSS ではなく、小さな canvas に1回だけ描いておく（動画と同時に動かすときの負荷を減らす）。
+    // canvas の filter が使えないブラウザだけ、SimpleView と同じ CSS のぼかしにする
+    if (!CANVAS_FILTER) bg.style.filter = `blur(${BLUR_PX}px) brightness(${DIM_BRIGHTNESS})`;
     const fg = document.createElement("img");
     fg.className = "ss-fg";
     fg.alt = "";
@@ -97,17 +101,49 @@ export class SlideshowStage {
     if (!this.upscale) s = Math.min(1, s);
     layer.fg.style.width = `${l.width * s}px`;
     layer.fg.style.height = `${l.height * s}px`;
+    if (CANVAS_FILTER) this.blurBackground(layer, vw, vh);
   }
 
-  /** 背景用に、画像を小さく縮めた canvas を作る */
+  /** 背景用に、画像を小さく縮めたもの（ぼかしの元）を作る */
   paintBackground(layer, loaded) {
     const k = BLUR_SOURCE / Math.max(loaded.width, loaded.height);
     const w = Math.max(1, Math.round(loaded.width * k));
     const h = Math.max(1, Math.round(loaded.height * k));
+    if (!CANVAS_FILTER) {
+      layer.bg.width = w;
+      layer.bg.height = h;
+      layer.bg.getContext("2d").drawImage(loaded.image, 0, 0, w, h);
+      return;
+    }
+    const small = layer.small || (layer.small = document.createElement("canvas"));
+    small.width = w;
+    small.height = h;
+    small.getContext("2d").drawImage(loaded.image, 0, 0, w, h);
+    layer.blurKey = "";
+  }
+
+  /**
+   * 小さな画像にぼかしと減光をかけて背景の canvas に描く。
+   * 画面上でのぼかしの強さが BLUR_PX になるよう、拡大率に合わせて半径を決める（大きさが変わったときだけ描き直す）
+   */
+  blurBackground(layer, vw, vh) {
+    const small = layer.small;
+    if (!small || !vw || !vh) return;
+    const w = small.width, h = small.height;
+    // CSS の object-fit: cover と scale(1.15) で、小さな画像は画面上でこの倍率に拡大される
+    const scale = Math.max(vw / w, vh / h) * 1.15;
+    const radius = Math.max(0.5, BLUR_PX / scale);
+    const key = `${w}x${h}@${radius.toFixed(2)}`;
+    if (layer.blurKey === key) return;
+    layer.blurKey = key;
     layer.bg.width = w;
     layer.bg.height = h;
     const ctx = layer.bg.getContext("2d");
-    ctx.drawImage(loaded.image, 0, 0, w, h);
+    // 端がぼかしで透けないよう、少し大きく描いてからぼかす
+    const pad = Math.ceil(radius * 2);
+    ctx.filter = `blur(${radius}px) brightness(${DIM_BRIGHTNESS})`;
+    ctx.drawImage(small, -pad, -pad, w + pad * 2, h + pad * 2);
+    ctx.filter = "none";
   }
 
   /**
