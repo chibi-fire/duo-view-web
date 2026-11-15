@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>playlist.js のテスト</title>
+<style>body { font: 14px/1.6 "Segoe UI", "Yu Gothic UI", sans-serif; margin: 20px; } .ok { color: #1f7a3a; } .ng { color: #b3261e; }</style>
+</head>
+<body>
+<h1>playlist.js のテスト</h1>
+<p>ローカルサーバー（DuoView.cmd）で <code>http://localhost:8767/tests/playlist.test.html</code> を開く。</p>
+<pre id="out">実行中…</pre>
+<script type="module">
+import { Playlist } from "../js/video/playlist.js";
+
+const results = [];
+const ok = (c, m) => results.push([!!c, m]);
+const mk = (n) => Array.from({ length: n }, (_, i) => ({ name: "f" + i, file: null }));
+
+// 順番どおり・全体リピート
+let p = new Playlist(); p.add(mk(3)); p.repeat = "all";
+const seq = [p.first().name]; for (let i = 0; i < 4; i++) seq.push(p.next({ auto: true }).name);
+ok(seq.join() === "f0,f1,f2,f0,f1", "全体リピート: " + seq);
+
+// 繰り返しなし
+p = new Playlist(); p.add(mk(2)); p.repeat = "none"; p.first(); p.next({ auto: true });
+ok(p.next({ auto: true }) === null, "繰り返しなし: 最後まで再生したら止まる");
+ok(p.next({ auto: false }).name === "f0", "繰り返しなし: 手で「次」を押すと先頭へ");
+
+// 前
+p = new Playlist(); p.add(mk(3)); p.first();
+ok(p.prev().name === "f2", "先頭の前は末尾");
+
+// ランダム: 一巡で重複なし・境目で同じものが続かない
+let dup = 0, size = 0, cross = 0;
+for (let trial = 0; trial < 300; trial++) {
+  const n = 2 + (trial % 6);
+  p = new Playlist(); p.add(mk(n)); p.repeat = "all"; p.setShuffle(true);
+  let last = p.first().id; const round = new Set([last]);
+  for (let k = 1; k < n * 5; k++) {
+    const it = p.next({ auto: true });
+    if (k % n === 0) { if (round.size !== n) size++; if (it.id === last) cross++; round.clear(); }
+    if (round.has(it.id)) dup++;
+    round.add(it.id); last = it.id;
+  }
+}
+ok(!dup && !size, "ランダム: 一巡するまで同じものを再生しない（300 回）");
+ok(!cross, "ランダム: 一巡の境目で同じものが続かない（300 回）");
+
+p = new Playlist(); p.add(mk(4)); p.repeat = "none"; p.setShuffle(true); p.first();
+let cnt = 1; while (p.next({ auto: true })) cnt++;
+ok(cnt === 4, "ランダム＋繰り返しなし: 一巡で止まる");
+
+p = new Playlist(); p.add(mk(3)); p.repeat = "all"; p.setShuffle(true); p.first(); p.next({ auto: true });
+p.add([{ name: "new", file: null }]);
+let got = false; for (let i = 0; i < 2; i++) if (p.next({ auto: true }).name === "new") got = true;
+ok(got, "ランダム中に追加したものが同じ一巡のうちに再生される");
+
+p = new Playlist(); p.add(mk(5)); p.setShuffle(true); const a = p.first().id; p.next();
+ok(p.prev().id === a, "ランダム: 「前」は再生した順に戻る");
+
+p = new Playlist(); p.add(mk(5)); p.first(); p.next(); const cur = p.currentId; p.setShuffle(true);
+ok(p.order[0] === cur && p.pos === 0, "ランダムをオンにすると今の動画が一巡の先頭");
+
+// 削除・並べ替え
+p = new Playlist(); p.add(mk(3)); p.first(); p.next();
+const r = p.remove(p.currentId);
+ok(r.removedCurrent && r.next.name === "f2" && p.current.name === "f2", "今の項目を外すと次へ");
+p.remove(p.items[0].id);
+ok(p.length === 1 && p.current.name === "f2", "ほかの項目を外しても今の項目は変わらない");
+p = new Playlist(); p.add(mk(4)); p.move(0, 3);
+ok(p.items.map((i) => i.name).join() === "f1,f2,f3,f0", "並べ替え");
+p.first();
+ok(p.next().name === "f2", "並べ替えた順に再生する");
+
+const out = document.getElementById("out");
+out.innerHTML = "";
+for (const [pass, m] of results) {
+  const line = document.createElement("div");
+  line.className = pass ? "ok" : "ng";
+  line.textContent = (pass ? "OK  " : "NG  ") + m;
+  out.append(line);
+}
+const ng = results.filter(([x]) => !x).length;
+document.title = ng ? `NG ${ng} 件` : `OK ${results.length} 件`;
+window.__testResult = { total: results.length, ng };
+</script>
+</body>
+</html>

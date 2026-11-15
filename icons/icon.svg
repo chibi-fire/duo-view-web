@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <clipPath id="photo"><rect x="7" y="14" width="25" height="36" rx="4"/></clipPath>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#26215C"/>
+  <rect x="7" y="14" width="25" height="36" rx="4" fill="#EEEEFE"/>
+  <g clip-path="url(#photo)">
+    <circle cx="24" cy="23" r="3.5" fill="#EF9F27"/>
+    <polygon points="7,50 15,33 21,41 25,37 32,46 32,50" fill="#534AB7"/>
+  </g>
+  <rect x="35" y="14" width="22" height="36" rx="4" fill="#7F77DD"/>
+  <circle cx="46" cy="32" r="8" fill="#EF9F27"/>
+  <polygon points="43.5,27.5 51,32 43.5,36.5" fill="#26215C"/>
+</svg>

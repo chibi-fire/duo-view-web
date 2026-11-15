@@ -1,0 +1,40 @@
+{
+  "name": "DuoView",
+  "short_name": "DuoView",
+  "description": "フォトビュワー（スライドショー付き）とビデオプレイヤーを左右に並べて使えるアプリ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#26215c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "image/jpeg": [".jpg", ".jpeg", ".jpe", ".jfif"],
+        "image/png": [".png"],
+        "image/gif": [".gif"],
+        "image/bmp": [".bmp", ".dib"],
+        "image/webp": [".webp"],
+        "image/avif": [".avif"],
+        "image/tiff": [".tif", ".tiff"],
+        "video/mp4": [".mp4", ".m4v"],
+        "video/quicktime": [".mov"],
+        "video/webm": [".webm"],
+        "video/x-matroska": [".mkv"],
+        "audio/mpeg": [".mp3"],
+        "audio/mp4": [".m4a", ".aac"],
+        "audio/wav": [".wav"],
+        "audio/ogg": [".ogg", ".opus"],
+        "audio/flac": [".flac"]
+      },
+      "launch_type": "single-client"
+    }
+  ]
+}

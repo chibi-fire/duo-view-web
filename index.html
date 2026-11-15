@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DuoView</title>
+  <meta name="description" content="フォトビュワー（スライドショー付き）とビデオプレイヤーを左右に並べて使えるアプリ">
+  <meta name="theme-color" content="#26215c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- ================= 写真側 ================= -->
+    <section class="pane photo" id="photoPane" data-bg="black" aria-label="写真">
+      <button type="button" class="strip" title="写真側を元に戻す"><span>写真</span></button>
+      <header class="toolbar">
+        <div class="group">
+          <button type="button" class="tb" data-id="btnOpen" title="ファイルを開く (Ctrl+O)">開く</button>
+          <button type="button" class="tb" data-id="btnFolder" title="フォルダを開く (Ctrl+Shift+O)">フォルダ</button>
+        </div>
+        <div class="group">
+          <button type="button" class="tb icon" data-id="btnPrev" title="前へ (←)" aria-label="前へ">◀</button>
+          <button type="button" class="tb icon" data-id="btnNext" title="次へ (→)" aria-label="次へ">▶</button>
+        </div>
+        <div class="group view-only">
+          <button type="button" class="tb" data-id="btnFit" title="領域に合わせる (Ctrl+0)">合わせる</button>
+          <button type="button" class="tb" data-id="btnActual" title="原寸表示 (1)">100%</button>
+          <button type="button" class="tb icon" data-id="btnRotL" title="左に回転 (Shift+R)" aria-label="左に回転">⟲</button>
+          <button type="button" class="tb icon" data-id="btnRotR" title="右に回転 (Ctrl+R)" aria-label="右に回転">⟳</button>
+        </div>
+        <div class="group">
+          <button type="button" class="tb primary" data-id="btnSlideshow" title="スライドショー (F5)">▶ スライドショー</button>
+          <select data-id="selSpeed" title="スライドショーの速度 (+ / -)" aria-label="速度"></select>
+          <select data-id="selEffect" class="opt" title="切替効果" aria-label="切替効果"></select>
+          <select data-id="selSize" class="opt" title="スライドショーでの画像の大きさ" aria-label="画像の大きさ">
+            <option value="no">小さい画像は拡大しない</option>
+            <option value="yes">領域いっぱいに拡大</option>
+          </select>
+        </div>
+        <span class="spacer"></span>
+        <div class="group">
+          <select data-id="selSort" class="opt" title="並び順" aria-label="並び順">
+            <option value="name">名前順</option>
+            <option value="date">更新日時順</option>
+          </select>
+          <select data-id="selBg" class="opt" title="背景色" aria-label="背景色">
+            <option value="black">背景: 黒</option>
+            <option value="gray">背景: グレー</option>
+            <option value="white">背景: 白</option>
+          </select>
+          <button type="button" class="tb icon" data-id="btnInfo" title="詳細情報 (I / Alt+Enter)" aria-label="詳細情報">ⓘ</button>
+          <button type="button" class="tb icon" data-id="btnFull" title="写真側だけ全画面 (ダブルクリック)" aria-label="写真側だけ全画面">⛶</button>
+        </div>
+      </header>
+
+      <main class="stage" data-id="stage" tabindex="-1">
+        <div class="viewer" data-id="viewer">
+          <img class="main-img" data-id="mainImg" alt="" draggable="false" hidden>
+        </div>
+        <div class="slideshow" data-id="slideshow" hidden></div>
+
+        <div class="empty" data-id="empty">
+          <div class="empty-box">
+            <p>画像ファイルやフォルダをドラッグ&amp;ドロップ<br>または「開く」「フォルダ」から選んでください。</p>
+            <p class="formats">JPEG / PNG / GIF / BMP / WebP / AVIF / TIFF</p>
+          </div>
+        </div>
+        <div class="message" data-id="message" hidden></div>
+
+        <button type="button" class="edge prev" data-id="edgePrev" aria-label="前へ" tabindex="-1">‹</button>
+        <button type="button" class="edge next" data-id="edgeNext" aria-label="次へ" tabindex="-1">›</button>
+
+        <div class="folder-prompt" data-id="folderPrompt" hidden>
+          <span>同じフォルダの画像も前後に送るには、フォルダへのアクセスを許可してください。</span>
+          <button type="button" class="tb primary" data-id="btnGrant">フォルダを開く</button>
+          <button type="button" class="tb" data-id="btnGrantClose" aria-label="閉じる">×</button>
+        </div>
+
+        <aside class="info" data-id="infoPanel" hidden>
+          <h2>詳細情報</h2>
+          <dl data-id="infoList"></dl>
+        </aside>
+
+        <div class="ss-bar" data-id="ssBar" hidden>
+          <button type="button" class="tb icon" data-id="ssPrev" title="前へ (←)" aria-label="前へ">◀</button>
+          <button type="button" class="tb icon" data-id="ssPause" title="一時停止 / 再開 (Space)" aria-label="一時停止">❚❚</button>
+          <button type="button" class="tb icon" data-id="ssNext" title="次へ (→)" aria-label="次へ">▶</button>
+          <select data-id="ssSpeed" aria-label="速度"></select>
+          <select data-id="ssEffect" aria-label="切替効果"></select>
+          <select data-id="ssSize" aria-label="画像の大きさ">
+            <option value="no">小さい画像は拡大しない</option>
+            <option value="yes">領域いっぱいに拡大</option>
+          </select>
+          <button type="button" class="tb icon" data-id="ssFull" title="写真側だけ全画面" aria-label="全画面">⛶</button>
+          <button type="button" class="tb" data-id="ssExit" title="終了 (Esc)">終了</button>
+        </div>
+        <div class="toast" data-id="toast" role="status" aria-live="polite"></div>
+      </main>
+
+      <footer class="status">
+        <span class="st-name" data-id="stName"></span>
+        <span class="spacer"></span>
+        <span data-id="stPos"></span>
+        <span class="st-opt" data-id="stRes"></span>
+        <span class="st-opt" data-id="stSize"></span>
+        <span data-id="stZoom"></span>
+      </footer>
+      <input type="file" data-id="fileInput" multiple hidden
+        accept="image/*,.jpg,.jpeg,.jpe,.jfif,.png,.gif,.bmp,.dib,.webp,.avif,.tif,.tiff,.heic,.heif">
+      <input type="file" data-id="folderInput" webkitdirectory multiple hidden>
+    </section>
+
+    <!-- ================= 仕切り ================= -->
+    <div class="splitter" id="splitter" title="ドラッグで幅を変える（ダブルクリックで半分ずつ）">
+      <div class="split-buttons">
+        <button type="button" data-act="swap" title="左右を入れ替え" aria-label="左右を入れ替え">⇄</button>
+        <button type="button" data-act="collapse-left" aria-label="左側を畳む">‹</button>
+        <button type="button" data-act="collapse-right" aria-label="右側を畳む">›</button>
+        <button type="button" data-act="full" title="全体を全画面 (F11)" aria-label="全体を全画面">⛶</button>
+      </div>
+    </div>
+
+    <!-- ================= 動画側 ================= -->
+    <section class="pane video" id="videoPane" aria-label="動画">
+      <button type="button" class="strip" title="動画側を元に戻す"><span>動画</span></button>
+      <header class="toolbar">
+        <div class="group">
+          <button type="button" class="tb" data-id="btnOpen" title="ファイルを追加 (Ctrl+O)">開く</button>
+          <button type="button" class="tb" data-id="btnFolder" title="フォルダを追加 (Ctrl+Shift+O)">フォルダ</button>
+        </div>
+        <span class="now" data-id="nowName"></span>
+        <span class="spacer"></span>
+        <div class="group">
+          <button type="button" class="tb icon" data-id="btnList" title="一覧 (L)" aria-label="一覧">☰</button>
+        </div>
+      </header>
+
+      <main class="stage" data-id="stage" tabindex="-1">
+        <div class="vbox" data-id="vbox">
+          <video data-id="video" playsinline preload="auto"></video>
+          <div class="audio-view" data-id="audioView" hidden>
+            <div class="audio-icon" aria-hidden="true">♪</div>
+            <div class="audio-name" data-id="audioName"></div>
+          </div>
+          <div class="empty" data-id="empty">
+            <div class="empty-box">
+              <p>動画・音声ファイルやフォルダをドラッグ&amp;ドロップ<br>または「開く」「フォルダ」から選んでください。</p>
+              <p class="formats">MP4 / MOV / MKV / WebM（H.264 / H.265 / VP9 / AV1）<br>MP3 / M4A / AAC / WAV / FLAC / OGG / Opus</p>
+              <p class="formats">AVI / WMV / FLV / MPG / TS はブラウザで再生できません</p>
+            </div>
+          </div>
+          <div class="message" data-id="message" hidden></div>
+          <button type="button" class="big-play" data-id="bigPlay" hidden aria-label="再生">▶</button>
+          <div class="badge-note" data-id="note" hidden></div>
+          <div class="toast" data-id="toast" role="status" aria-live="polite"></div>
+        </div>
+
+        <aside class="playlist" data-id="playlist" hidden>
+          <div class="pl-head">
+            <span data-id="plCount">一覧</span>
+            <span class="spacer"></span>
+            <button type="button" class="tb small" data-id="plClear" title="一覧をすべて消去">すべて消去</button>
+            <button type="button" class="tb small icon" data-id="plClose" aria-label="一覧を閉じる">×</button>
+          </div>
+          <ol class="pl-items" data-id="plItems"></ol>
+        </aside>
+      </main>
+
+      <footer class="controls" data-id="controls">
+        <div class="seek-row">
+          <span class="time" data-id="timeCur">0:00</span>
+          <div class="seek" data-id="seek">
+            <input type="range" data-id="seekBar" min="0" max="1000" step="1" value="0" aria-label="再生位置">
+            <div class="seek-tip" data-id="seekTip" hidden></div>
+          </div>
+          <span class="time" data-id="timeDur">0:00</span>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="tb icon" data-id="btnPrev" title="前 (PageUp / Ctrl+B)" aria-label="前">⏮</button>
+          <button type="button" class="tb icon" data-id="btnStop" title="停止" aria-label="停止">⏹</button>
+          <button type="button" class="tb icon play" data-id="btnPlay" title="再生 / 一時停止 (Space)" aria-label="再生">▶</button>
+          <button type="button" class="tb icon" data-id="btnNext" title="次 (PageDown / Ctrl+F)" aria-label="次">⏭</button>
+          <span class="sep"></span>
+          <button type="button" class="tb icon" data-id="btnRepeat" title="繰り返し (R)" aria-label="繰り返し">🔁</button>
+          <button type="button" class="tb icon" data-id="btnShuffle" title="ランダム (S)" aria-label="ランダム">🔀</button>
+          <select data-id="selRate" title="再生速度 (+ / -)" aria-label="再生速度"></select>
+          <span class="spacer"></span>
+          <button type="button" class="tb icon" data-id="btnMute" title="ミュート (M)" aria-label="ミュート">🔊</button>
+          <input type="range" class="vol" data-id="vol" min="0" max="100" step="1" value="100" aria-label="音量" title="音量 (↑ / ↓)">
+          <button type="button" class="tb icon" data-id="btnFull" title="動画側だけ全画面 (ダブルクリック)" aria-label="動画側だけ全画面">⛶</button>
+        </div>
+      </footer>
+      <input type="file" data-id="fileInput" multiple hidden>
+      <input type="file" data-id="folderInput" webkitdirectory multiple hidden>
+    </section>
+
+    <div class="drop-hint" id="dropHint">
+      <div>ここにドロップして開く<br><small>画像 → 写真側 ／ 動画・音声 → 動画側</small></div>
+    </div>
+  </div>
+
+  <div class="ctx" id="ctxMenu" role="menu" hidden></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
