@@ -1,13 +1,14 @@
 // Service Worker: アプリ本体のファイルだけをキャッシュし、オフラインでも起動できるようにする。
 // 画像・動画は File / blob URL で扱うためここを通らない。念のため、下の一覧にないものは一切キャッシュしない。
 
-const CACHE = "duoview-app-v1";
+const CACHE = "duoview-app-v2";
 const APP_FILES = [
   "./",
   "./index.html",
   "./css/style.css",
   "./js/main.js",
   "./js/layout.js",
+  "./js/chooser.js",
   "./js/settings.js",
   "./js/files.js",
   "./js/ui.js",

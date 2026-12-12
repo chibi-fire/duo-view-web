@@ -57,7 +57,13 @@ export class VideoPane {
   constructor(root, ctx) {
     this.root = root;
     this.ctx = ctx;
-    this.s = settings.video;
+    // 設定は画面ごとに持ち、変えたら種類ごとの既定値として保存する（U-13）
+    this.s = { ...settings.video };
+    /** 動画を2つ並べたとき、操作対象でない側は音を止める（M-12）。設定には残さない */
+    this.silenced = false;
+    /** メディアキーを受け持つ画面か（U-14） */
+    this.mediaOwner = false;
+    this.unsilencedAt = 0;
     const q = (id) => root.querySelector(`[data-id="${id}"]`);
     this.q = q;
     this.video = q("video");
@@ -81,7 +87,6 @@ export class VideoPane {
     this.initVideoEvents();
     this.initList();
     this.initPointer();
-    this.initMediaSession();
     this.applyVolume();
     this.syncControls();
     this.renderList();
@@ -104,7 +109,11 @@ export class VideoPane {
     q("btnNext").onclick = () => this.next();
     q("btnRepeat").onclick = () => this.cycleRepeat();
     q("btnShuffle").onclick = () => this.toggleShuffle();
-    q("btnMute").onclick = () => this.toggleMute();
+    q("btnMute").onclick = () => {
+      // 音を止めていた画面のボタンを押したときは、クリックで音がこちらに移るだけにする（ミュートにしない）
+      if (performance.now() - this.unsilencedAt < 600) return;
+      this.toggleMute();
+    };
     q("btnFull").onclick = () => this.toggleFullscreen();
     q("btnList").onclick = () => this.toggleList();
     q("plClose").onclick = () => this.toggleList(false);
@@ -132,7 +141,7 @@ export class VideoPane {
       if (this.s.muted && this.s.volume > 0) this.s.muted = false;
       this.applyVolume();
     });
-    vol.addEventListener("change", () => saveSettings());
+    vol.addEventListener("change", () => this.save());
 
     // シークバー（V-02）
     const bar = q("seekBar");
@@ -203,7 +212,7 @@ export class VideoPane {
     const i = cur ? this.playlist.indexOf(cur.id) : -1;
     q("nowName").textContent = cur ? `${cur.name}  (${i + 1} / ${this.playlist.length})` : "";
     q("nowName").title = cur ? cur.name : "";
-    if ("mediaSession" in navigator) {
+    if (this.mediaOwner && "mediaSession" in navigator) {
       navigator.mediaSession.playbackState = !v.src ? "none" : playing ? "playing" : "paused";
     }
     this.ctx.onTitle();
@@ -212,10 +221,12 @@ export class VideoPane {
   applyVolume() {
     const v = this.video;
     v.volume = this.s.volume;
-    v.muted = this.s.muted;
+    v.muted = this.s.muted || this.silenced;
     this.q("vol").value = String(Math.round((this.s.muted ? 0 : this.s.volume) * 100));
     const b = this.q("btnMute");
-    setIcon(b, this.s.muted || this.s.volume === 0 ? "mute" : this.s.volume < 0.5 ? "volLow" : "vol");
+    b.classList.toggle("silenced", this.silenced && !this.s.muted);
+    b.title = this.silenced && !this.s.muted ? "もう片方の動画の音を出しています（クリックでこちらに切り替え）" : "ミュート (M)";
+    setIcon(b, this.s.muted || this.silenced || this.s.volume === 0 ? "mute" : this.s.volume < 0.5 ? "volLow" : "vol");
     b.setAttribute("aria-label", this.s.muted ? "ミュート解除" : "ミュート");
   }
 
@@ -402,7 +413,7 @@ export class VideoPane {
   setRate(r) {
     if (!VIDEO_RATES.includes(r)) return;
     this.s.rate = r;
-    saveSettings();
+    this.save();
     this.video.defaultPlaybackRate = r;
     this.video.playbackRate = r;
     this.syncControls();
@@ -418,7 +429,7 @@ export class VideoPane {
   stepVolume(delta) {
     this.s.muted = false;
     this.s.volume = Math.round(Math.min(1, Math.max(0, this.s.volume + delta)) * 100) / 100;
-    saveSettings();
+    this.save();
     this.applyVolume();
     this.toast(`音量 ${Math.round(this.s.volume * 100)}%`, 800);
   }
@@ -430,7 +441,7 @@ export class VideoPane {
     } else {
       this.s.muted = true;
     }
-    saveSettings();
+    this.save();
     this.applyVolume();
     this.toast(this.s.muted ? "ミュート" : "ミュート解除", 800);
   }
@@ -439,7 +450,7 @@ export class VideoPane {
     this.s.repeat = mode;
     this.playlist.setRepeat(mode);
     this.video.loop = mode === "one";
-    saveSettings();
+    this.save();
     this.syncControls();
   }
 
@@ -452,7 +463,7 @@ export class VideoPane {
   setShuffle(on) {
     this.s.shuffle = on;
     this.playlist.setShuffle(on);
-    saveSettings();
+    this.save();
     this.syncControls();
   }
 
@@ -549,7 +560,7 @@ export class VideoPane {
 
   toggleList(open = !this.s.listOpen) {
     this.s.listOpen = open;
-    saveSettings();
+    this.save();
     this.syncControls();
     if (open) this.scrollToCurrent();
   }
@@ -751,17 +762,19 @@ export class VideoPane {
   }
 
   toggleFullscreen() {
-    this.ctx.layout.togglePaneFullscreen("video");
+    this.ctx.layout.togglePaneFullscreen(this);
   }
 
   onFullscreen(kind) {
-    this.root.classList.toggle("overlay", kind === "video" || kind === "all");
+    this.root.classList.toggle("overlay", kind === "self" || kind === "all");
     this.pokeIdle();
   }
 
   // ---- Media Session（V-09） ----
 
-  initMediaSession() {
+  /** メディアキーをこの画面で受け持つ（main.js が決める） */
+  claimMediaSession() {
+    this.mediaOwner = true;
     if (!("mediaSession" in navigator)) return;
     const ms = navigator.mediaSession;
     const set = (action, fn) => {
@@ -774,10 +787,14 @@ export class VideoPane {
     set("nexttrack", () => this.next());
     set("seekbackward", (d) => this.seekTo(this.video.currentTime - (d.seekOffset || SEEK_STEP)));
     set("seekforward", (d) => this.seekTo(this.video.currentTime + (d.seekOffset || SEEK_STEP)));
+    const cur = this.playlist.current;
+    if (cur) this.updateMediaMetadata(cur);
+    else ms.metadata = null;
+    this.syncControls();
   }
 
   updateMediaMetadata(item) {
-    if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+    if (!this.mediaOwner || !("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
     navigator.mediaSession.metadata = new MediaMetadata({ title: item.name, artist: "DuoView" });
   }
 
@@ -839,10 +856,8 @@ export class VideoPane {
     items.push("-");
     items.push({ label: "ミュート", key: "M", check: this.s.muted, act: () => this.toggleMute() });
     items.push({ label: "一覧", key: "L", check: this.s.listOpen, act: () => this.toggleList() });
-    items.push({ label: "動画側だけ全画面", key: "ダブルクリック", check: this.root.classList.contains("pane-full"), act: () => this.toggleFullscreen() });
-    items.push({ label: "全体を全画面", key: "F11", check: L.fullscreenKind() === "all", act: () => L.toggleFullscreen() });
-    items.push({ label: "左右を入れ替え", act: () => L.swap() });
-    items.push({ label: "動画側を畳む", act: () => L.setCollapsed("video") });
+    items.push({ label: "この画面だけ全画面", key: "ダブルクリック", check: this.root.classList.contains("pane-full"), act: () => this.toggleFullscreen() });
+    items.push(...L.menuItems(this));
     items.push("-");
     items.push({ label: "ファイルを追加…", key: "Ctrl+O", act: () => this.pickFiles() });
     items.push({ label: "フォルダを追加…", key: "Ctrl+Shift+O", act: () => this.pickFolder() });
@@ -862,4 +877,28 @@ export class VideoPane {
   onCollapse() {}
 
   onActive() {}
+
+  /** 音を止める・戻す（M-12） */
+  setSilenced(on) {
+    if (this.silenced === on) return;
+    this.silenced = on;
+    if (!on) this.unsilencedAt = performance.now();
+    this.applyVolume();
+  }
+
+  save() {
+    Object.assign(settings.video, this.s);
+    saveSettings();
+  }
+
+  /** ×で閉じたとき（M-03）: 再生を止め、プレイリストを消す */
+  destroy() {
+    clearTimeout(this.noteTimer);
+    clearTimeout(this.idleTimer);
+    clearTimeout(this.clickTimer);
+    this.video.pause();
+    this.playlist.clear();
+    this.load(null);
+    this.mediaOwner = false;
+  }
 }

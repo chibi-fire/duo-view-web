@@ -11,10 +11,30 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- 画面（写真・動画）は下の template から main.js が作って #app に入れる。左右の並びは CSS の order で決める -->
   <div class="app" id="app">
+    <!-- ================= 仕切り（2画面のときだけ） ================= -->
+    <div class="splitter" id="splitter" title="ドラッグで幅を変える（ダブルクリックで半分ずつ）">
+      <div class="split-buttons">
+        <button type="button" data-act="swap" title="左右を入れ替え" aria-label="左右を入れ替え">⇄</button>
+        <button type="button" data-act="collapse-left" aria-label="左側を畳む">‹</button>
+        <button type="button" data-act="collapse-right" aria-label="右側を畳む">›</button>
+        <button type="button" data-act="full" title="全体を全画面 (F11)" aria-label="全体を全画面">⛶</button>
+      </div>
+    </div>
 
-    <!-- ================= 写真側 ================= -->
-    <section class="pane photo" id="photoPane" data-bg="black" aria-label="写真">
+    <!-- 1画面のとき、左右の端から画面を追加する（M-04） -->
+    <button type="button" class="add-edge left" data-side="left" title="左に画面を追加" aria-label="左に画面を追加">＋</button>
+    <button type="button" class="add-edge right" data-side="right" title="右に画面を追加" aria-label="右に画面を追加">＋</button>
+
+    <div class="drop-hint" id="dropHint">
+      <div>ここにドロップして開く<br><small>画像 → 写真の画面 ／ 動画・音声 → 動画の画面</small></div>
+    </div>
+  </div>
+
+  <!-- ================= 写真の画面 ================= -->
+  <template id="tplPhoto">
+    <section class="pane photo" data-bg="black" aria-label="写真">
       <button type="button" class="strip" title="写真側を元に戻す"><span>写真</span></button>
       <header class="toolbar">
         <div class="group">
@@ -52,7 +72,7 @@
             <option value="white">背景: 白</option>
           </select>
           <button type="button" class="tb icon" data-id="btnInfo" title="詳細情報 (I / Alt+Enter)" aria-label="詳細情報">ⓘ</button>
-          <button type="button" class="tb icon" data-id="btnFull" title="写真側だけ全画面 (ダブルクリック)" aria-label="写真側だけ全画面">⛶</button>
+          <button type="button" class="tb icon" data-id="btnFull" title="この画面だけ全画面 (ダブルクリック)" aria-label="この画面だけ全画面">⛶</button>
         </div>
       </header>
 
@@ -94,7 +114,7 @@
             <option value="no">小さい画像は拡大しない</option>
             <option value="yes">領域いっぱいに拡大</option>
           </select>
-          <button type="button" class="tb icon" data-id="ssFull" title="写真側だけ全画面" aria-label="全画面">⛶</button>
+          <button type="button" class="tb icon" data-id="ssFull" title="この画面だけ全画面" aria-label="全画面">⛶</button>
           <button type="button" class="tb" data-id="ssExit" title="終了 (Esc)">終了</button>
         </div>
         <div class="toast" data-id="toast" role="status" aria-live="polite"></div>
@@ -112,19 +132,11 @@
         accept="image/*,.jpg,.jpeg,.jpe,.jfif,.png,.gif,.bmp,.dib,.webp,.avif,.tif,.tiff,.heic,.heif">
       <input type="file" data-id="folderInput" webkitdirectory multiple hidden>
     </section>
+  </template>
 
-    <!-- ================= 仕切り ================= -->
-    <div class="splitter" id="splitter" title="ドラッグで幅を変える（ダブルクリックで半分ずつ）">
-      <div class="split-buttons">
-        <button type="button" data-act="swap" title="左右を入れ替え" aria-label="左右を入れ替え">⇄</button>
-        <button type="button" data-act="collapse-left" aria-label="左側を畳む">‹</button>
-        <button type="button" data-act="collapse-right" aria-label="右側を畳む">›</button>
-        <button type="button" data-act="full" title="全体を全画面 (F11)" aria-label="全体を全画面">⛶</button>
-      </div>
-    </div>
-
-    <!-- ================= 動画側 ================= -->
-    <section class="pane video" id="videoPane" aria-label="動画">
+  <!-- ================= 動画の画面 ================= -->
+  <template id="tplVideo">
+    <section class="pane video" aria-label="動画">
       <button type="button" class="strip" title="動画側を元に戻す"><span>動画</span></button>
       <header class="toolbar">
         <div class="group">
@@ -190,17 +202,30 @@
           <span class="spacer"></span>
           <button type="button" class="tb icon" data-id="btnMute" title="ミュート (M)" aria-label="ミュート">🔊</button>
           <input type="range" class="vol" data-id="vol" min="0" max="100" step="1" value="100" aria-label="音量" title="音量 (↑ / ↓)">
-          <button type="button" class="tb icon" data-id="btnFull" title="動画側だけ全画面 (ダブルクリック)" aria-label="動画側だけ全画面">⛶</button>
+          <button type="button" class="tb icon" data-id="btnFull" title="この画面だけ全画面 (ダブルクリック)" aria-label="この画面だけ全画面">⛶</button>
         </div>
       </footer>
       <input type="file" data-id="fileInput" multiple hidden>
       <input type="file" data-id="folderInput" webkitdirectory multiple hidden>
     </section>
+  </template>
 
-    <div class="drop-hint" id="dropHint">
-      <div>ここにドロップして開く<br><small>画像 → 写真側 ／ 動画・音声 → 動画側</small></div>
-    </div>
-  </div>
+  <!-- ================= 空の画面（すべて閉じたとき・U-11） ================= -->
+  <template id="tplEmpty">
+    <section class="pane chooser" aria-label="画面の選択">
+      <div class="chooser-box">
+        <h1>DuoView</h1>
+        <p>何を見ますか？</p>
+        <div class="chooser-buttons">
+          <button type="button" class="choice" data-kinds="photo"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></span>写真</button>
+          <button type="button" class="choice" data-kinds="video"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></span>動画</button>
+          <button type="button" class="choice" data-kinds="photo,video"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></span>写真＋動画</button>
+        </div>
+        <p class="hint">画像・動画・音声のファイルやフォルダをここにドロップしても開けます。</p>
+      </div>
+      <div class="toast" data-id="toast" role="status" aria-live="polite"></div>
+    </section>
+  </template>
 
   <div class="ctx" id="ctxMenu" role="menu" hidden></div>
   <script type="module" src="js/main.js"></script>

@@ -83,8 +83,6 @@ button, select, input { font: inherit; color: inherit; }
   transition: border-color .15s;
 }
 .pane.active::after { border-color: var(--accent); }
-.app[data-collapsed="photo"] .pane.video::after,
-.app[data-collapsed="video"] .pane.photo::after,
 .pane.pane-full::after,
 .app[data-fullscreen="all"] .pane::after { border-color: transparent; }
 .app[data-fullscreen="all"] .pane.active::after { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -115,7 +113,9 @@ button, select, input { font: inherit; color: inherit; }
   touch-action: none;
   z-index: 10;
 }
-.app[data-collapsed="photo"] .splitter, .app[data-collapsed="video"] .splitter { cursor: default; }
+.app[data-collapsed="left"] .splitter, .app[data-collapsed="right"] .splitter { cursor: default; }
+/* 1画面のときは仕切りを出さない（M-01） */
+.app[data-count="1"] .splitter { display: none; }
 .splitter:hover { background: var(--hover); }
 .split-buttons {
   position: absolute;
@@ -631,3 +631,66 @@ select {
   :root { --split: 12px; --strip: 26px; }
   .split-buttons button { width: 20px; }
 }
+
+/* ---- 画面の構成（要件 9.2） ---- */
+
+/* 各画面のツールバー右端: 構成・閉じる */
+.pane-ctl { margin-left: auto; }
+.pane-ctl .tb.icon { display: inline-grid; place-items: center; }
+.pane-ctl .tb.close:hover { background: var(--ng); color: #fff; border-color: transparent; }
+.pane.pane-full .pane-ctl { display: none; }
+
+/* 1画面のとき、左右の端に出す＋（M-04） */
+.add-edge {
+  display: none;
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 64px;
+  margin-top: -32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--menu);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 35;
+  opacity: .55;
+  box-shadow: var(--shadow);
+  transition: opacity .15s, width .15s;
+}
+.add-edge.left { left: 0; border-left: 0; border-radius: 0 8px 8px 0; }
+.add-edge.right { right: 0; border-right: 0; border-radius: 8px 0 0 8px; }
+.add-edge:hover, .add-edge:focus-visible { opacity: 1; width: 26px; color: var(--text); background: var(--hover); }
+.app[data-count="1"]:not([data-empty="1"]) .add-edge { display: block; }
+.app[data-fullscreen="pane"] .add-edge { display: none !important; }
+
+/* 動画を2つ並べたとき、音を止めている側のミュートボタン（M-12） */
+.tb.silenced { opacity: .55; }
+
+/* 空の画面（U-11） */
+.pane.chooser { display: grid; place-items: center; background: var(--chrome); }
+.chooser-box { text-align: center; padding: 24px; max-width: 560px; }
+.chooser-box h1 { margin: 0 0 6px; font-size: 26px; font-weight: 600; letter-spacing: .04em; }
+.chooser-box p { margin: 6px 0; color: var(--muted); }
+.chooser-box .hint { margin-top: 18px; font-size: 12px; }
+.chooser-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 128px;
+  padding: 18px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--menu);
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .08);
+}
+.choice:hover, .choice:focus-visible { background: var(--hover); border-color: var(--accent); }
+.choice .ci { display: flex; gap: 4px; color: var(--accent); }
+.choice .ci svg { width: 34px; height: 34px; }

@@ -16,7 +16,8 @@ export class PhotoPane {
   constructor(root, ctx) {
     this.root = root;
     this.ctx = ctx;
-    this.s = settings.photo;
+    // 設定は画面ごとに持ち、変えたら種類ごとの既定値として保存する（U-13）
+    this.s = { ...settings.photo };
     const q = (id) => root.querySelector(`[data-id="${id}"]`);
     this.q = q;
     this.stage = q("stage");
@@ -59,7 +60,7 @@ export class PhotoPane {
     q("selSize").onchange = q("ssSize").onchange = (e) => this.setUpscale(e.target.value === "yes");
     q("selBg").onchange = (e) => {
       this.s.bg = e.target.value;
-      saveSettings();
+      this.save();
       this.syncControls();
     };
     q("selSort").onchange = (e) => this.setSort(e.target.value);
@@ -119,25 +120,25 @@ export class PhotoPane {
 
   setSpeed(id) {
     this.s.speed = id;
-    saveSettings();
+    this.save();
     this.syncControls();
   }
 
   setEffect(id) {
     this.s.effect = id;
-    saveSettings();
+    this.save();
     this.syncControls();
   }
 
   setUpscale(v) {
     this.s.upscale = v;
-    saveSettings();
+    this.save();
     this.syncControls();
   }
 
   setSort(order) {
     this.s.sort = order;
-    saveSettings();
+    this.save();
     if (this.list.length) {
       const cur = this.list[this.index];
       sortEntries(this.list, order);
@@ -456,7 +457,7 @@ export class PhotoPane {
   // ---- 全画面と UI の自動非表示 ----
 
   toggleFullscreen() {
-    this.ctx.layout.togglePaneFullscreen("photo");
+    this.ctx.layout.togglePaneFullscreen(this);
   }
 
   onFullscreen() {
@@ -640,15 +641,13 @@ export class PhotoPane {
     items.push({ label: "名前順", check: s.sort === "name", act: () => this.setSort("name") });
     items.push({ label: "更新日時順", check: s.sort === "date", act: () => this.setSort("date") });
     for (const [id, label] of [["black", "背景: 黒"], ["gray", "背景: グレー"], ["white", "背景: 白"]]) {
-      items.push({ label, check: s.bg === id, act: () => { s.bg = id; saveSettings(); this.syncControls(); } });
+      items.push({ label, check: s.bg === id, act: () => { s.bg = id; this.save(); this.syncControls(); } });
     }
     items.push("-");
     items.push({ label: "画像をコピー", key: "Ctrl+C", act: () => this.copyImage(), off: !this.current });
     items.push({ label: "詳細情報", key: "I", check: !this.q("infoPanel").hidden, act: () => this.toggleInfo(), off: !has });
-    items.push({ label: "写真側だけ全画面", key: "ダブルクリック", check: this.root.classList.contains("pane-full"), act: () => this.toggleFullscreen() });
-    items.push({ label: "全体を全画面", key: "F11", check: this.ctx.layout.fullscreenKind() === "all", act: () => this.ctx.layout.toggleFullscreen() });
-    items.push({ label: "左右を入れ替え", act: () => this.ctx.layout.swap() });
-    items.push({ label: "写真側を畳む", act: () => this.ctx.layout.setCollapsed("photo") });
+    items.push({ label: "この画面だけ全画面", key: "ダブルクリック", check: this.root.classList.contains("pane-full"), act: () => this.toggleFullscreen() });
+    items.push(...this.ctx.layout.menuItems(this));
     items.push("-");
     items.push({ label: "ファイルを開く…", key: "Ctrl+O", act: () => this.pickFiles() });
     items.push({ label: "フォルダを開く…", key: "Ctrl+Shift+O", act: () => this.pickFolder() });
@@ -663,4 +662,19 @@ export class PhotoPane {
   }
 
   onActive() { /* 枠は Layout が表示する */ }
+
+  save() {
+    Object.assign(settings.photo, this.s);
+    saveSettings();
+  }
+
+  /** ×で閉じたとき（M-03）: スライドショーを止め、読み込んだ画像を手放す */
+  destroy() {
+    this.stopSlideshow(false);
+    clearTimeout(this.uiTimer);
+    this.cache.clear();
+    this.viewer.clear();
+    this.list = [];
+    this.current = null;
+  }
 }
